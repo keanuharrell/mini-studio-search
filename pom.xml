@@ -21,9 +21,22 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <antlr4.version>4.13.1</antlr4.version>
     <lucene.version>9.11.1</lucene.version>
-    <jackson.version>2.17.2</jackson.version>
     <junit.version>5.10.3</junit.version>
+    <spring-boot.version>3.3.4</spring-boot.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- Aligns Spring's own transitive versions (Jackson included) across the project. -->
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <!-- DSL parsing -->
@@ -50,11 +63,16 @@
       <version>${lucene.version}</version>
     </dependency>
 
-    <!-- JSON mapping for TMDb ingestion -->
+    <!-- JSON mapping for TMDb ingestion (version managed by the Spring Boot BOM above) -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
-      <version>${jackson.version}</version>
+    </dependency>
+
+    <!-- REST API + embedded server for the search UI -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
 
     <!-- Tests -->
@@ -89,6 +107,10 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.13.0</version>
+        <configuration>
+          <!-- Keeps @RequestParam/@PathVariable working without explicit names. -->
+          <parameters>true</parameters>
+        </configuration>
       </plugin>
 
       <plugin>
@@ -103,6 +125,16 @@
         <version>3.3.0</version>
         <configuration>
           <mainClass>com.keanuharrell.studiosearch.Main</mainClass>
+        </configuration>
+      </plugin>
+
+      <!-- Only used to run/package the API entry point (ApiApplication), not the CLI demo. -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <version>${spring-boot.version}</version>
+        <configuration>
+          <mainClass>com.keanuharrell.studiosearch.api.ApiApplication</mainClass>
         </configuration>
       </plugin>
     </plugins>

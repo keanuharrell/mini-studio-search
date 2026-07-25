@@ -14,6 +14,9 @@ any Netflix proprietary code, data, or infrastructure - only the publicly
 described architecture concepts, reimplemented at a scale that runs entirely
 on a laptop.
 
+Movie data is optionally pulled live from [TMDb](https://www.themoviedb.org).
+This product uses the TMDb API but is not endorsed or certified by TMDb.
+
 ## Why this exists
 
 Standing up the real system (federated GraphQL, Kafka, Flink, an
@@ -97,6 +100,21 @@ Supported fields: `title`, `overview`, `genres`, `releaseYear`,
 `>`, `>=`, `<`, `<=` on `releaseYear` only (keyword fields are exact-match,
 not full-text, by design - see Scope below).
 
+## Two entry points, one engine
+
+`StudioSearchEngine` owns all the wiring (repositories, EventBus, Gateway,
+SearchIndex, ReverseSearchService) and is framework-agnostic - it doesn't
+know whether it's being driven by a CLI or a web server. Two separate
+entry points sit on top of it:
+
+- **`Main`** - the plain-Java CLI demo used throughout development, no
+  framework at all.
+- **`ApiApplication`** (Spring Boot, `com.keanuharrell.studiosearch.api`) -
+  a REST API (`/api/movies`, `/api/search?filter=...`) plus a static HTML
+  page with a search box, served at `http://localhost:8080`. `EngineConfig`
+  builds the same `StudioSearchEngine` as a Spring bean and ingests once at
+  startup; `SearchController` just calls `engine.search(...)`.
+
 ## Running it
 
 Requires Java 21 and Maven (already verified working with OpenJDK 21 /
@@ -104,14 +122,16 @@ Maven 3.9).
 
 ```
 make test        # run the test suite
-make run         # run the demo against bundled offline sample data
-make run-live    # run the demo against live TMDb data
+make run         # run the CLI demo against bundled offline sample data
+make run-live    # run the CLI demo against live TMDb data
+make api         # run the REST API + browser search page (offline sample data)
+make api-live    # same, against live TMDb data
 ```
 
 ### Using live data instead of the offline fixture
 
-By default the demo loads `src/main/resources/sample-movies.json`, a small
-hand-curated fixture (6 movies) shaped exactly like a real TMDb API
+By default everything loads `src/main/resources/sample-movies.json`, a
+small hand-curated fixture (6 movies) shaped exactly like a real TMDb API
 response, so the project runs with no network access and no API key.
 
 To pull real, current data from [TMDb](https://www.themoviedb.org) (The
@@ -119,11 +139,19 @@ Movie Database - free, no cost for this kind of use):
 
 1. Create a free account at themoviedb.org
 2. Go to Settings -> API and request a free API key
-3. `export TMDB_API_KEY=your-key-here`
-4. `make run-live`
+3. `cp .env.example .env` and paste your key in as `TMDB_API_KEY=...`
+   (`.env` is gitignored - it never gets committed)
+4. `make run-live` or `make api-live`
 
-The mapping code (`TmdbMapper`) is identical either way - it doesn't care
-whether the JSON came from the live API or the fixture.
+The Makefile loads `.env` automatically (it's plain `KEY=value`, valid
+Makefile syntax) and exports it to every recipe, so `System.getenv(...)`
+in Java sees it without you exporting anything by hand.
+
+`TmdbMovieDataSource` pulls 3 pages of currently-popular movies (~60) and
+fetches each one's details+credits concurrently using Java 21 virtual
+threads (`Executors.newVirtualThreadPerTaskExecutor()`) rather than one
+HTTP call at a time. The mapping code (`TmdbMapper`) is identical whether
+the JSON came from the live API or the offline fixture.
 
 ## Scope / deliberate simplifications
 
@@ -157,6 +185,9 @@ src/main/java/.../gateway/             Gateway - the federation join + reverse l
 src/main/java/.../index/               SearchIndex (embedded Lucene)
 src/main/java/.../dsl/                 FilterParserFacade, FilterMatcher, FilterToLuceneQuery
 src/main/java/.../reverse/             SavedSearch, ReverseSearchService (percolator equivalent)
-src/main/java/.../ingest/              TMDb client + mapper + offline sample data source
-src/main/java/.../Main.java             wires it all together and runs the demo
+src/main/java/.../ingest/              TMDb client (virtual-thread ingestion) + mapper + offline sample data source
+src/main/java/.../engine/              StudioSearchEngine - the framework-agnostic core both entry points share
+src/main/java/.../api/                 Spring Boot: ApiApplication, EngineConfig, SearchController
+src/main/resources/static/index.html   the search page served by the API
+src/main/java/.../Main.java            CLI entry point - wires the engine and runs the demo
 ```

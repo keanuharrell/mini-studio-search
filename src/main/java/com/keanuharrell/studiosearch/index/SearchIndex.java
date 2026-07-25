@@ -13,6 +13,7 @@ import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.IndexableField;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.MatchAllDocsQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.TermQuery;
@@ -103,11 +104,13 @@ public class SearchIndex implements AutoCloseable {
         return (List<String>) value;
     }
 
+    private static final int MAX_RESULTS = 1000;
+
     /** Runs a query built by FilterToLuceneQuery and returns matching movie ids. */
     public List<String> search(Query query) {
         return withSearcher(searcher -> {
             List<String> ids = new ArrayList<>();
-            TopDocs topDocs = searcher.search(query, 100);
+            TopDocs topDocs = searcher.search(query, MAX_RESULTS);
             for (ScoreDoc scoreDoc : topDocs.scoreDocs) {
                 ids.add(searcher.storedFields().document(scoreDoc.doc).get("id"));
             }
@@ -118,6 +121,11 @@ public class SearchIndex implements AutoCloseable {
     @FunctionalInterface
     private interface SearcherFunction<T> {
         T apply(IndexSearcher searcher) throws IOException;
+    }
+
+    /** Every indexed movie id, unfiltered - used for a plain "list everything" view. */
+    public List<String> allIds() {
+        return search(new MatchAllDocsQuery());
     }
 
     /**

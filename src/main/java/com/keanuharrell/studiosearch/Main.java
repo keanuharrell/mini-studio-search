@@ -1,24 +1,11 @@
 package com.keanuharrell.studiosearch;
 
-import com.keanuharrell.studiosearch.domain.MovieRepository;
-import com.keanuharrell.studiosearch.domain.ProductionRepository;
-import com.keanuharrell.studiosearch.domain.TalentRepository;
-import com.keanuharrell.studiosearch.dsl.FilterParserFacade;
-import com.keanuharrell.studiosearch.dsl.FilterToLuceneQuery;
-import com.keanuharrell.studiosearch.events.EventBus;
-import com.keanuharrell.studiosearch.gateway.Gateway;
-import com.keanuharrell.studiosearch.index.SearchIndex;
+import com.keanuharrell.studiosearch.engine.StudioSearchEngine;
+import com.keanuharrell.studiosearch.ingest.DataSources;
 import com.keanuharrell.studiosearch.ingest.IngestedMovie;
-import com.keanuharrell.studiosearch.ingest.MovieDataSource;
-import com.keanuharrell.studiosearch.ingest.SampleMovieDataSource;
-import com.keanuharrell.studiosearch.ingest.TmdbClient;
-import com.keanuharrell.studiosearch.ingest.TmdbMovieDataSource;
-import com.keanuharrell.studiosearch.model.Credit;
 import com.keanuharrell.studiosearch.model.Person;
 import com.keanuharrell.studiosearch.model.ProductionCompany;
-import com.keanuharrell.studiosearch.reverse.ReverseSearchService;
 import com.keanuharrell.studiosearch.reverse.SavedSearch;
-import org.apache.lucene.search.Query;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -35,111 +22,71 @@ import java.util.function.Function;
 public class Main {
 
     public static void main(String[] args) throws Exception {
-        EventBus eventBus = new EventBus();
-        MovieRepository movieRepository = new MovieRepository(eventBus);
-        ProductionRepository productionRepository = new ProductionRepository(eventBus);
-        TalentRepository talentRepository = new TalentRepository(eventBus);
-        ReverseSearchService reverseSearchService = new ReverseSearchService();
-
-        try (SearchIndex searchIndex = new SearchIndex()) {
-            new Gateway(movieRepository, productionRepository, talentRepository, searchIndex, eventBus,
-                    document -> notifySavedSearchMatches(reverseSearchService, document));
-
+        try (StudioSearchEngine engine = new StudioSearchEngine(Main::printMatches)) {
             System.out.println("=== Ingesting movies ===");
-            List<IngestedMovie> ingestedMovies = selectDataSource().load();
+            List<IngestedMovie> ingestedMovies = engine.ingest(DataSources.select());
             for (IngestedMovie ingested : ingestedMovies) {
-                ingest(movieRepository, productionRepository, talentRepository, ingested);
                 System.out.println("Indexed: " + ingested.movie().title() + " (" + safeYear(ingested) + ")");
             }
 
             // Registered after the initial ingest so the reverse-search demo below
             // is the first time these subscriptions actually fire a notification.
-            registerSavedSearches(reverseSearchService);
+            registerSavedSearches(engine);
 
             System.out.println();
             System.out.println("=== Forward search demo (DSL -> Lucene query) ===");
-            runQuery(searchIndex, "genres == 'Science Fiction' AND releaseYear >= 2010");
-            runQuery(searchIndex, "productionCompanies == 'Warner Bros. Pictures'");
-            runQuery(searchIndex, "NOT (genres == 'Comedy') AND releaseYear < 2015");
+            runQuery(engine, "genres == 'Science Fiction' AND releaseYear >= 2010");
+            runQuery(engine, "productionCompanies == 'Warner Bros. Pictures'");
+            runQuery(engine, "NOT (genres == 'Comedy') AND releaseYear < 2015");
 
             System.out.println();
             System.out.println("=== Reverse lookup + reverse search demo: an entity changes ===");
             Person mostCredited = mostFrequent(ingestedMovies, IngestedMovie::people, Person::id);
-            reactToTalentChange(searchIndex, talentRepository, mostCredited);
+            reactToTalentChange(engine, mostCredited);
 
             ProductionCompany mostCommonCompany =
                     mostFrequent(ingestedMovies, IngestedMovie::productionCompanies, ProductionCompany::id);
-            reactToProductionChange(searchIndex, productionRepository, mostCommonCompany);
+            reactToProductionChange(engine, mostCommonCompany);
         }
     }
 
-    private static void ingest(MovieRepository movies, ProductionRepository productions,
-                                TalentRepository talents, IngestedMovie ingested) {
-        for (ProductionCompany company : ingested.productionCompanies()) {
-            productions.saveCompany(company);
-            productions.linkMovieToCompany(ingested.movie().id(), company.id());
-        }
-        for (Person person : ingested.people()) {
-            talents.savePerson(person);
-        }
-        for (Credit credit : ingested.credits()) {
-            talents.addCredit(credit);
-        }
-        movies.save(ingested.movie());
-    }
-
-    private static void reactToTalentChange(SearchIndex searchIndex, TalentRepository talentRepository,
-                                             Person person) {
-        List<String> affected = searchIndex.findMovieIdsByField(SearchIndex.FIELD_TALENT_IDS, person.id());
+    private static void reactToTalentChange(StudioSearchEngine engine, Person person) {
+        List<String> affected = engine.moviesReferencingTalent(person.id());
         System.out.println("Talent record changed: " + person.name() + " (id=" + person.id() + ")");
         System.out.println("  Reverse lookup found " + affected.size() + " movie(s) referencing this person.");
-        talentRepository.savePerson(person); // re-publishes the change, triggering Gateway + reverse search
+        engine.updateTalent(person);
     }
 
-    private static void reactToProductionChange(SearchIndex searchIndex, ProductionRepository productionRepository,
-                                                 ProductionCompany company) {
-        List<String> affected = searchIndex.findMovieIdsByField(SearchIndex.FIELD_PRODUCTION_COMPANY_IDS, company.id());
+    private static void reactToProductionChange(StudioSearchEngine engine, ProductionCompany company) {
+        List<String> affected = engine.moviesReferencingProduction(company.id());
         System.out.println("Production record changed: " + company.name() + " (id=" + company.id() + ")");
         System.out.println("  Reverse lookup found " + affected.size() + " movie(s) referencing this company.");
-        productionRepository.saveCompany(company); // re-publishes the change, triggering Gateway + reverse search
+        engine.updateProduction(company);
     }
 
-    private static void runQuery(SearchIndex searchIndex, String filterText) {
+    private static void runQuery(StudioSearchEngine engine, String filterText) {
         System.out.println("Query: " + filterText);
-        Query query = FilterToLuceneQuery.translate(FilterParserFacade.parse(filterText));
-        List<String> ids = searchIndex.search(query);
-        if (ids.isEmpty()) {
+        List<Map<String, Object>> results = engine.search(filterText);
+        if (results.isEmpty()) {
             System.out.println("  (no matches)");
         }
-        for (String id : ids) {
-            searchIndex.getDocument(id).ifPresent(doc ->
-                    System.out.println("  - " + doc.get("title") + " (" + doc.get("releaseYear") + ")"));
+        for (Map<String, Object> doc : results) {
+            System.out.println("  - " + doc.get("title") + " (" + doc.get("releaseYear") + ")");
         }
     }
 
-    private static void registerSavedSearches(ReverseSearchService reverseSearchService) {
-        reverseSearchService.register(new SavedSearch("s1", "Tiffany (Post-Production Coordinator)",
+    private static void registerSavedSearches(StudioSearchEngine engine) {
+        engine.registerSavedSearch(new SavedSearch("s1", "Tiffany (Post-Production Coordinator)",
                 "genres == 'Science Fiction' AND releaseYear >= 2010"));
-        reverseSearchService.register(new SavedSearch("s2", "Studio Finance",
+        engine.registerSavedSearch(new SavedSearch("s2", "Studio Finance",
                 "productionCompanies == 'Warner Bros. Pictures'"));
     }
 
-    private static void notifySavedSearchMatches(ReverseSearchService reverseSearchService,
-                                                  Map<String, Object> document) {
-        for (SavedSearch match : reverseSearchService.matchesFor(document)) {
+    private static void printMatches(Map<String, Object> document, List<SavedSearch> matches) {
+        for (SavedSearch match : matches) {
             System.out.println("  [notify] " + match.ownerName() + " <- \"" + match.filterText()
                     + "\" now matches " + document.get("title"));
         }
-    }
-
-    private static MovieDataSource selectDataSource() {
-        String apiKey = System.getenv("TMDB_API_KEY");
-        if (apiKey == null || apiKey.isBlank()) {
-            System.out.println("(No TMDB_API_KEY set - using bundled offline sample data.)");
-            return new SampleMovieDataSource();
-        }
-        System.out.println("(TMDB_API_KEY found - pulling live popular movies from TMDb.)");
-        return new TmdbMovieDataSource(new TmdbClient(apiKey));
     }
 
     private static Object safeYear(IngestedMovie ingested) {
