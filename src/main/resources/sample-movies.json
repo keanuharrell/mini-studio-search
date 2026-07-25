@@ -1,0 +1,134 @@
+[
+  {
+    "id": 1,
+    "title": "Oppenheimer",
+    "overview": "The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.",
+    "release_date": "2023-07-19",
+    "genres": [{"id": 18, "name": "Drama"}, {"id": 36, "name": "History"}],
+    "production_companies": [
+      {"id": 1, "name": "Universal Pictures", "origin_country": "US"},
+      {"id": 2, "name": "Syncopy", "origin_country": "GB"}
+    ],
+    "credits": {
+      "cast": [
+        {"id": 101, "name": "Cillian Murphy", "character": "J. Robert Oppenheimer"},
+        {"id": 102, "name": "Emily Blunt", "character": "Katherine Oppenheimer"},
+        {"id": 103, "name": "Matt Damon", "character": "Leslie Groves"},
+        {"id": 104, "name": "Robert Downey Jr.", "character": "Lewis Strauss"}
+      ],
+      "crew": [
+        {"id": 105, "name": "Christopher Nolan", "job": "Director", "department": "Directing"}
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "title": "Barbie",
+    "overview": "Barbie and Ken are having the time of their lives in the colorful and seemingly perfect world of Barbie Land.",
+    "release_date": "2023-07-21",
+    "genres": [{"id": 35, "name": "Comedy"}, {"id": 12, "name": "Adventure"}, {"id": 14, "name": "Fantasy"}],
+    "production_companies": [
+      {"id": 3, "name": "Warner Bros. Pictures", "origin_country": "US"},
+      {"id": 4, "name": "Mattel", "origin_country": "US"},
+      {"id": 5, "name": "LuckyChap Entertainment", "origin_country": "GB"}
+    ],
+    "credits": {
+      "cast": [
+        {"id": 106, "name": "Margot Robbie", "character": "Barbie"},
+        {"id": 107, "name": "Ryan Gosling", "character": "Ken"},
+        {"id": 108, "name": "America Ferrera", "character": "Gloria"}
+      ],
+      "crew": [
+        {"id": 109, "name": "Greta Gerwig", "job": "Director", "department": "Directing"}
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "title": "The Matrix",
+    "overview": "A computer hacker learns the truth about his reality and his role in the war against its controllers.",
+    "release_date": "1999-03-31",
+    "genres": [{"id": 28, "name": "Action"}, {"id": 878, "name": "Science Fiction"}],
+    "production_companies": [
+      {"id": 3, "name": "Warner Bros. Pictures", "origin_country": "US"},
+      {"id": 6, "name": "Village Roadshow Pictures", "origin_country": "US"}
+    ],
+    "credits": {
+      "cast": [
+        {"id": 110, "name": "Keanu Reeves", "character": "Neo"},
+        {"id": 111, "name": "Laurence Fishburne", "character": "Morpheus"},
+        {"id": 112, "name": "Carrie-Anne Moss", "character": "Trinity"}
+      ],
+      "crew": [
+        {"id": 113, "name": "Lana Wachowski", "job": "Director", "department": "Directing"}
+      ]
+    }
+  },
+  {
+    "id": 4,
+    "title": "Inception",
+    "overview": "A thief who steals corporate secrets through dream-sharing technology is given the inverse task of planting an idea.",
+    "release_date": "2010-07-16",
+    "genres": [{"id": 28, "name": "Action"}, {"id": 878, "name": "Science Fiction"}, {"id": 12, "name": "Adventure"}],
+    "production_companies": [
+      {"id": 3, "name": "Warner Bros. Pictures", "origin_country": "US"},
+      {"id": 7, "name": "Legendary Pictures", "origin_country": "US"},
+      {"id": 2, "name": "Syncopy", "origin_country": "GB"}
+    ],
+    "credits": {
+      "cast": [
+        {"id": 114, "name": "Leonardo DiCaprio", "character": "Dom Cobb"},
+        {"id": 115, "name": "Joseph Gordon-Levitt", "character": "Arthur"},
+        {"id": 116, "name": "Elliot Page", "character": "Ariadne"}
+      ],
+      "crew": [
+        {"id": 105, "name": "Christopher Nolan", "job": "Director", "department": "Directing"}
+      ]
+    }
+  },
+  {
+    "id": 5,
+    "title": "Interstellar",
+    "overview": "A team of explorers travel through a wormhole in space in an attempt to ensure humanity's survival.",
+    "release_date": "2014-11-05",
+    "genres": [{"id": 12, "name": "Adventure"}, {"id": 18, "name": "Drama"}, {"id": 878, "name": "Science Fiction"}],
+    "production_companies": [
+      {"id": 8, "name": "Paramount Pictures", "origin_country": "US"},
+      {"id": 3, "name": "Warner Bros. Pictures", "origin_country": "US"},
+      {"id": 7, "name": "Legendary Pictures", "origin_country": "US"},
+      {"id": 2, "name": "Syncopy", "origin_country": "GB"}
+    ],
+    "credits": {
+      "cast": [
+        {"id": 117, "name": "Matthew McConaughey", "character": "Cooper"},
+        {"id": 118, "name": "Anne Hathaway", "character": "Brand"},
+        {"id": 119, "name": "Jessica Chastain", "character": "Murph"}
+      ],
+      "crew": [
+        {"id": 105, "name": "Christopher Nolan", "job": "Director", "department": "Directing"}
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "title": "Everything Everywhere All at Once",
+    "overview": "An aging Chinese immigrant is swept up into an insane adventure in which she alone can save existence by exploring other universes.",
+    "release_date": "2022-03-25",
+    "genres": [{"id": 28, "name": "Action"}, {"id": 12, "name": "Adventure"}, {"id": 878, "name": "Science Fiction"}, {"id": 35, "name": "Comedy"}],
+    "production_companies": [
+      {"id": 9, "name": "A24", "origin_country": "US"}
+    ],
+    "credits": {
+      "cast": [
+        {"id": 120, "name": "Michelle Yeoh", "character": "Evelyn Wang"},
+        {"id": 121, "name": "Ke Huy Quan", "character": "Waymond Wang"},
+        {"id": 122, "name": "Stephanie Hsu", "character": "Joy Wang"},
+        {"id": 123, "name": "Jamie Lee Curtis", "character": "Deirdre Beaubeirdre"}
+      ],
+      "crew": [
+        {"id": 124, "name": "Daniel Kwan", "job": "Director", "department": "Directing"},
+        {"id": 125, "name": "Daniel Scheinert", "job": "Director", "department": "Directing"}
+      ]
+    }
+  }
+]
