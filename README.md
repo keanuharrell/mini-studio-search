@@ -1,13 +1,47 @@
 # mini-studio-search
 
 A small, single-process reimagining of Netflix's Studio Search architecture,
-built to actually understand it rather than just read about it. Inspired by
-the public Netflix Tech Blog series on federated graph search:
+built to actually understand it rather than just read about it.
 
-- [How Netflix Content Engineering makes a federated graph searchable](https://netflixtechblog.com/how-netflix-content-engineering-makes-a-federated-graph-searchable-5c0c1c7d7eaf)
-- [Part 2](https://netflixtechblog.com/how-netflix-content-engineering-makes-a-federated-graph-searchable-part-2-49348511c06c)
-- [Reverse Searching Netflix's Federated Graph](https://netflixtechblog.com/reverse-searching-netflixs-federated-graph-222ac5d23576)
-- [The AI Evolution of Graph Search at Netflix](https://netflixtechblog.com/the-ai-evolution-of-graph-search-at-netflix-d416ec5b1151)
+## Background: the articles that inspired this
+
+Netflix's Content Engineering org supports thousands of internal studio
+professionals (production coordinators, VFX teams, casting, legal) across
+hundreds of internal apps, all of whom need to search production data. The
+catch: Netflix's internal architecture is built on **federated GraphQL** -
+independent teams each own one narrow domain (Movie, Production, Talent) as
+its own service, joined through a single gateway. That's great for "give me
+movie X and let me traverse to its cast" and terrible for "give me every
+movie matching this cross-domain filter," since answering that naively means
+asking every domain service about every movie just to check a condition.
+
+That tension - a graph deliberately split across decoupled services, but
+still needing to be searchable as a whole - is what this whole project is
+about, reimplemented at laptop scale. It's based on four public Netflix
+Tech Blog posts:
+
+1. [How Netflix Content Engineering makes a federated graph searchable](https://netflixtechblog.com/how-netflix-content-engineering-makes-a-federated-graph-searchable-5c0c1c7d7eaf) -
+   don't search the live graph; a Kafka/Flink pipeline reassembles a flattened
+   snapshot of each movie into Elasticsearch on every change, and when a
+   *Production* or *Talent* entity changes instead of the *Movie* itself, the
+   pipeline finds affected movies by querying the search index itself (the
+   "reverse lookup" this project's `Gateway` reimplements).
+2. [Part 2](https://netflixtechblog.com/how-netflix-content-engineering-makes-a-federated-graph-searchable-part-2-49348511c06c) -
+   a custom SQL-like filter DSL (parsed with ANTLR, same as this project's
+   `Filter.g4`) so users can query without knowing Elasticsearch, access
+   control applied at query time, and "federation-based hydration" - the
+   index stores only lean fields, full detail comes from re-querying the
+   live graph on demand.
+3. [Reverse Searching Netflix's Federated Graph](https://netflixtechblog.com/reverse-searching-netflixs-federated-graph-222ac5d23576) -
+   letting users *subscribe* to a filter and get notified the instant a
+   document starts matching it, via Elasticsearch's percolator (indexing the
+   saved *queries* themselves, inverted from normal search). This project's
+   `ReverseSearchService` is a brute-force stand-in for the same idea.
+4. [The AI Evolution of Graph Search at Netflix](https://netflixtechblog.com/the-ai-evolution-of-graph-search-at-netflix-d416ec5b1151) -
+   translating natural language into the DSL via an LLM, using RAG so the
+   model only ever sees the handful of schema fields relevant to one
+   question, then validating its output before running it. Intentionally
+   **out of scope** in this project (see Scope below).
 
 This is an independent, from-scratch educational project. It does not use
 any Netflix proprietary code, data, or infrastructure - only the publicly
@@ -16,6 +50,11 @@ on a laptop.
 
 Movie data is optionally pulled live from [TMDb](https://www.themoviedb.org).
 This product uses the TMDb API but is not endorsed or certified by TMDb.
+
+![Search UI showing a DSL query for Science Fiction movies since 2010, with matching results as movie cards](docs/search-ui.png)
+
+*The Spring Boot search page, querying live TMDb data with
+`genres == 'Science Fiction' AND releaseYear >= 2010`.*
 
 ## Why this exists
 
